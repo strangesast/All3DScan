@@ -1,5 +1,6 @@
-// Pop4Sensor for builds without libusb-1.0, where the POP 4 backend cannot
-// be compiled: opening one fails with that reason, so nothing else is reached.
+// Pop4Sensor for builds where the POP 4 backend cannot be compiled, off Linux
+// or without libusb-1.0: opening one fails with that reason, so nothing else
+// is reached.
 
 #include <stdexcept>
 
@@ -10,7 +11,7 @@ namespace all3dscan::hw {
 
 Pop4Sensor::Pop4Sensor() {
     throw std::runtime_error(
-        "POP 4: this engine was built without POP 4 support (libusb-1.0 was not found)");
+        "POP 4: this engine was built without POP 4 support (it needs Linux and libusb-1.0)");
 }
 
 Pop4Sensor::~Pop4Sensor() = default;

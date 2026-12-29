@@ -9,24 +9,39 @@
 //! ../src/protocol and ../src/decoder, compiled here too, with the decoder's
 //! CUDA stereo matcher when nvcc is found (ALL3DSCAN_CUDA_ARCH picks the GPU,
 //! "native" by default) and its CPU matcher otherwise. That backend needs
-//! libusb-1.0; without it, the POP 4 is compiled out and opening one says so.
-//! libturbojpeg, when found, decodes the colour camera.
+//! Linux (V4L2) and libusb-1.0; without them, the POP 4 is compiled out and
+//! opening one says so. libturbojpeg, when found, decodes the colour camera.
+//!
+//! On macOS, OpenMP comes from LLVM's libomp, which Apple's toolchain leaves
+//! out: Homebrew's, or the one ALL3DSCAN_LIBOMP_PREFIX points at.
 
 use std::env;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
     let hw_cpp = root.join("hw_cpp");
     let legacy = root.join("src");
 
-    let libusb = pkg_config::Config::new()
-        .cargo_metadata(false)
-        .probe("libusb-1.0")
-        .ok();
-    if libusb.is_none() {
-        println!("cargo:warning=libusb-1.0 not found: building without POP 4 support");
-    }
+    let target_os = env::var("CARGO_CFG_TARGET_OS").expect("cargo sets the target's OS");
+    let openmp = OpenMp::find(&target_os);
+
+    // The POP 4 backend captures through V4L2, so having libusb is not enough
+    // to build it anywhere but on Linux.
+    let libusb = if target_os == "linux" {
+        let libusb = pkg_config::Config::new()
+            .cargo_metadata(false)
+            .probe("libusb-1.0")
+            .ok();
+        if libusb.is_none() {
+            println!("cargo:warning=libusb-1.0 not found: building without POP 4 support");
+        }
+        libusb
+    } else {
+        println!("cargo:warning=the POP 4 backend needs Linux: building without POP 4 support");
+        None
+    };
 
     let fusion_cpp = root.join("fusion_cpp");
     let mesh_cpp = root.join("mesh_cpp");
@@ -46,11 +61,11 @@ fn main() {
         .compile("all3dscan_hw");
 
     // The registration's own warnings stay out of this build's output.
-    cc::Build::new()
+    openmp
+        .enable(&mut cc::Build::new()) // ICP's hot loops
         .cpp(true)
         .std("c++17")
         .warnings(false)
-        .flag("-fopenmp") // ICP's hot loops
         .include(fusion_cpp.join("include"))
         .include(&legacy)
         .file(fusion_cpp.join("src/FrameFusion.cpp"))
@@ -64,16 +79,16 @@ fn main() {
     // Poisson is built on its own: it is third-party template code whose
     // warnings are not ours to fix, and it takes a while, so it does not
     // share a target with anything that changes often.
-    cc::Build::new()
+    openmp
+        .enable(&mut cc::Build::new())
         .cpp(true)
         .std("c++17")
         .warnings(false)
-        .flag("-fopenmp")
         .include(mesh_cpp.join("include"))
         .include(&poisson)
         .file(mesh_cpp.join("src/CloudSurface.cpp"))
         .compile("all3dscan_cloud_surface");
-    println!("cargo:rustc-link-lib=gomp");
+    openmp.link();
 
     let Some(libusb) = libusb else {
         cc::Build::new()
@@ -89,10 +104,11 @@ fn main() {
 
     // The legacy sources keep their own warnings out of this build's output.
     let mut pop4 = cc::Build::new();
-    pop4.cpp(true)
+    openmp
+        .enable(&mut pop4)
+        .cpp(true)
         .std("c++17")
         .warnings(false)
-        .flag("-fopenmp")
         .include(hw_cpp.join("include"))
         .include(&legacy)
         .includes(&libusb.include_paths)
@@ -184,6 +200,82 @@ fn main() {
     for var in ["ALL3DSCAN_CUDA_ARCH", "NVCC", "CUDA_PATH"] {
         println!("cargo:rerun-if-env-changed={var}");
     }
+}
+
+/// Where the C++ layers' OpenMP comes from.
+enum OpenMp {
+    /// The compiler's own: -fopenmp and libgomp.
+    Gnu,
+    /// LLVM's libomp under this prefix, for Apple Clang, which parses OpenMP
+    /// but ships neither the header nor the runtime.
+    Libomp(PathBuf),
+}
+
+impl OpenMp {
+    fn find(target_os: &str) -> Self {
+        if target_os != "macos" {
+            return Self::Gnu;
+        }
+        println!("cargo:rerun-if-env-changed=ALL3DSCAN_LIBOMP_PREFIX");
+        let prefix = env::var_os("ALL3DSCAN_LIBOMP_PREFIX")
+            .filter(|prefix| !prefix.is_empty())
+            .map(PathBuf::from)
+            .or_else(homebrew_libomp);
+        match prefix {
+            Some(prefix)
+                if prefix.join("include/omp.h").is_file()
+                    && prefix.join("lib/libomp.dylib").is_file() =>
+            {
+                Self::Libomp(prefix)
+            }
+            Some(prefix) => panic!(
+                "no include/omp.h and lib/libomp.dylib in {}: run `brew install libomp`, or set \
+                 ALL3DSCAN_LIBOMP_PREFIX to a libomp that has both",
+                prefix.display()
+            ),
+            None => panic!(
+                "OpenMP not found: run `brew install libomp`, or set ALL3DSCAN_LIBOMP_PREFIX \
+                 to where libomp is installed"
+            ),
+        }
+    }
+
+    fn enable<'a>(&self, build: &'a mut cc::Build) -> &'a mut cc::Build {
+        match self {
+            Self::Gnu => build.flag("-fopenmp"),
+            Self::Libomp(prefix) => build
+                .flag("-Xpreprocessor")
+                .flag("-fopenmp")
+                .include(prefix.join("include")),
+        }
+    }
+
+    fn link(&self) {
+        match self {
+            Self::Gnu => println!("cargo:rustc-link-lib=gomp"),
+            // Dynamically: with Homebrew's libomp.a, threads that each run
+            // parallel regions crash on `omp critical`'s lock.
+            Self::Libomp(prefix) => {
+                let lib = prefix.join("lib");
+                println!("cargo:rustc-link-search=native={}", lib.display());
+                println!("cargo:rustc-link-lib=dylib=omp");
+                // Homebrew's libomp is recorded by its full path; one named
+                // @rpath/libomp.dylib is only found with this.
+                println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib.display());
+            }
+        }
+    }
+}
+
+/// Homebrew's prefix for libomp, which it gives whether or not it is installed.
+fn homebrew_libomp() -> Option<PathBuf> {
+    let output = Command::new("brew")
+        .args(["--prefix", "libomp"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    let prefix = String::from_utf8(output.stdout).ok()?;
+    Some(PathBuf::from(prefix.trim()))
 }
 
 /// nvcc from $NVCC, $CUDA_PATH/bin, the PATH or /opt/cuda/bin (Arch's place for it).
