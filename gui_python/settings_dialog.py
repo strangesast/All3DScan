@@ -118,11 +118,16 @@ class SettingsDialog(QDialog):
         self.card.setEnabled(False)  # one context, so nothing to choose between
         layout.addWidget(self.card)
         override = graphics.env_override()
-        layout.addWidget(hint(
-            f"The card the driver gave this app. {override} is set and overrules it."
-            if override else
-            "The card the driver gave this app. On a machine with two, the driver's own "
-            "variables choose — DRI_PRIME, or __GLX_VENDOR_LIBRARY_NAME."))
+        if not graphics.has_window_systems():
+            about_card = "The card macOS gave this app."
+        elif override:
+            about_card = (f"The card the driver gave this app. {override} is set and "
+                          "overrules it.")
+        else:
+            about_card = ("The card the driver gave this app. On a machine with two, the "
+                          "driver's own variables choose — DRI_PRIME, or "
+                          "__GLX_VENDOR_LIBRARY_NAME.")
+        layout.addWidget(hint(about_card))
 
         self.presets = Segmented([(name, name) for name in graphics.PRESETS] +
                                  [("Custom", "Custom")])
@@ -183,11 +188,14 @@ class SettingsDialog(QDialog):
         line.setObjectName("rule")
         layout.addWidget(line)
 
-        layout.addWidget(heading("Window system"))
+        window_system_heading = heading("Window system")
+        layout.addWidget(window_system_heading)
         self.window_system = Segmented(
             [(key, WINDOW_SYSTEM_NAMES[key]) for key in WINDOW_SYSTEMS])
         self.window_system.chosen.connect(self._pick_window_system)
         layout.addWidget(self.window_system)
+        for part in (line, window_system_heading, self.window_system):
+            part.setVisible(graphics.has_window_systems())
         self.restart_note = hint("")
         layout.addWidget(self.restart_note)
 
@@ -261,13 +269,12 @@ class SettingsDialog(QDialog):
             waiting.append("smoothing")
         if self._settings.window_system != self._was.window_system:
             waiting.append("the window system")
-        now = graphics.current_platform_name()
+        notes = []
         if waiting:
-            self.restart_note.setText(
-                f"Applies after a restart: {' and '.join(waiting)}. "
-                f"Running on {now} now.")
-        else:
-            self.restart_note.setText(f"Running on {now} now.")
+            notes.append(f"Applies after a restart: {' and '.join(waiting)}.")
+        if graphics.has_window_systems():
+            notes.append(f"Running on {graphics.current_platform_name()} now.")
+        self.restart_note.setText(" ".join(notes))
         self.apply_button.setEnabled(self._settings != self._was)
 
     def _apply(self) -> None:

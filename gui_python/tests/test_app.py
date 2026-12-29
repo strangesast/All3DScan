@@ -1662,9 +1662,22 @@ class SettingsTests(WindowTestCase):
 
     def test_the_window_system_choice_becomes_a_platform_name(self):
         import graphics as g
-        self.assertIsNone(g.platform_override(g.Graphics(window_system="automatic")))
-        self.assertEqual(g.platform_override(g.Graphics(window_system="x11")), "xcb")
-        self.assertEqual(g.platform_override(g.Graphics(window_system="wayland")), "wayland")
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertIsNone(g.platform_override(g.Graphics(window_system="automatic")))
+            self.assertEqual(g.platform_override(g.Graphics(window_system="x11")), "xcb")
+            self.assertEqual(g.platform_override(g.Graphics(window_system="wayland")),
+                             "wayland")
+
+    def test_macos_offers_no_window_system_and_ignores_a_saved_one(self):
+        import graphics as g
+        window = self.open_window()
+        saved = g.Graphics(window_system="wayland")
+        for platform, offered in (("darwin", False), ("linux", True)):
+            with self.subTest(platform), mock.patch.object(sys, "platform", platform):
+                self.assertEqual(g.platform_override(saved) is not None, offered)
+                chosen = self.dialog(window, saved)
+                self.assertEqual(chosen.window_system.isHidden(), not offered)
+                self.assertEqual("Running on" in chosen.restart_note.text(), offered)
 
 
 class ColourOverlayTests(WindowTestCase):

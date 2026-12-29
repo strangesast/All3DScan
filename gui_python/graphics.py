@@ -8,6 +8,7 @@ system choice in particular has to be known before a QApplication exists.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, replace
 
 from PyQt6.QtCore import QSettings
@@ -114,12 +115,20 @@ def remember(graphics: Graphics) -> None:
     store.endGroup()
 
 
+def has_window_systems() -> bool:
+    """Whether there is a window system to choose: macOS has only its own,
+    and Qt does not start there when asked for another."""
+    return sys.platform != "darwin"
+
+
 def platform_override(graphics: Graphics) -> str | None:
     """The Qt platform name this choice asks for, or None for automatic.
 
     An explicit -platform on the command line still wins: someone starting
     the app a particular way meant it.
     """
+    if not has_window_systems():
+        return None  # whatever was saved
     return {"wayland": "wayland", "x11": "xcb"}.get(graphics.window_system)
 
 
