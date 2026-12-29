@@ -35,5 +35,8 @@ pkg-config = "0.3"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+# Cargo strips release builds by default. On macOS its rust-objcopy can leave
+# the symbol strings misaligned, and dyld then refuses to load the module.
+strip = false
 # Leave panic as "unwind": PyO3 can only turn a Rust panic into a Python
 # exception if it unwinds, and "abort" would close the whole GUI.
