@@ -14,9 +14,11 @@ matches against, so a model added there is found here too.
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import iokit_usb
 from common import HERE
 
 DEVICES_JSON = HERE.parent / "resources" / "devices.json"
@@ -82,7 +84,13 @@ def known_devices(path: Path | None = None) -> list[dict]:
 
 
 def usb_devices(sysfs: Path | None = None) -> list[tuple[str, str]]:
-    """Every USB device's (vendor id, product id), lower case, from sysfs."""
+    """Every USB device's (vendor id, product id), lower case, from sysfs, or
+    on macOS from the I/O Registry unless `sysfs` is given.
+
+    On macOS an OSError means the registry could not be read, which says
+    nothing about what is plugged in."""
+    if sysfs is None and sys.platform == "darwin":
+        return iokit_usb.usb_devices()
     found = []
     try:
         entries = sorted((sysfs or SYSFS_USB).iterdir())

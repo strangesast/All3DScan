@@ -1948,6 +1948,10 @@ class ShippedTests(unittest.TestCase):
     def open_window(self, present=True) -> app.MainWindow:
         self.pop4 = FakePop4()
         self.present = present
+        # Whatever else is plugged in here would be listed too.
+        bus = mock.patch.object(scanners, "plugged_in", return_value=[])
+        bus.start()
+        self.addCleanup(bus.stop)
         window = app.MainWindow(open_pop4=lambda: self.pop4,
                                 pop4_present=lambda: self.present)
         self.addCleanup(window.close)
