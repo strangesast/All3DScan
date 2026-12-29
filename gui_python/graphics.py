@@ -8,6 +8,7 @@ system choice in particular has to be known before a QApplication exists.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, replace
 
 from PyQt6.QtCore import QSettings
@@ -120,6 +121,8 @@ def platform_override(graphics: Graphics) -> str | None:
     An explicit -platform on the command line still wins: someone starting
     the app a particular way meant it.
     """
+    if sys.platform == "darwin":
+        return None  # Qt has only its own there, and aborts when asked for another
     return {"wayland": "wayland", "x11": "xcb"}.get(graphics.window_system)
 
 

@@ -1645,9 +1645,17 @@ class SettingsTests(WindowTestCase):
 
     def test_the_window_system_choice_becomes_a_platform_name(self):
         import graphics as g
-        self.assertIsNone(g.platform_override(g.Graphics(window_system="automatic")))
-        self.assertEqual(g.platform_override(g.Graphics(window_system="x11")), "xcb")
-        self.assertEqual(g.platform_override(g.Graphics(window_system="wayland")), "wayland")
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertIsNone(g.platform_override(g.Graphics(window_system="automatic")))
+            self.assertEqual(g.platform_override(g.Graphics(window_system="x11")), "xcb")
+            self.assertEqual(g.platform_override(g.Graphics(window_system="wayland")),
+                             "wayland")
+
+    def test_a_saved_window_system_is_ignored_on_macos(self):
+        import graphics as g
+        with mock.patch.object(sys, "platform", "darwin"):
+            for choice in ("automatic", "x11", "wayland"):
+                self.assertIsNone(g.platform_override(g.Graphics(window_system=choice)))
 
 
 class ColourOverlayTests(WindowTestCase):
