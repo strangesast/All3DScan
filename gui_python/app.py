@@ -871,8 +871,13 @@ class MainWindow(QMainWindow):
         # Settings before Help: it is used while scanning, where Help is
         # read once. A heading of its own rather than a menu, since it
         # opens one window.
-        bar.addAction(item("&Settings…", self.show_settings, "Ctrl+,",
-                           tip="How the 3D view is drawn"))
+        # macOS shows only menus in its menu bar, and moves these two from
+        # whichever menu holds them to the app's own, by their roles.
+        in_menus = sys.platform == "darwin"
+        settings = item("&Settings…", self.show_settings, "Ctrl+,",
+                        tip="How the 3D view is drawn")
+        settings.setMenuRole(QAction.MenuRole.PreferencesRole)
+        (edit_menu if in_menus else bar).addAction(settings)
 
         help_menu = bar.addMenu("&Help")
         help_menu.addAction(item("&Shortcuts…", self._show_shortcuts, "F1"))
@@ -882,7 +887,9 @@ class MainWindow(QMainWindow):
             "Printable &marker sheet…", self.save_marker_sheet,
             tip="Save a sheet of tracking markers to print, for marker tracking"))
 
-        bar.addAction(item("&About", self._show_about))
+        about = item("&About", self._show_about)
+        about.setMenuRole(QAction.MenuRole.AboutRole)
+        (help_menu if in_menus else bar).addAction(about)
 
     def show_settings(self) -> None:
         """The Settings window. Apply shows a change against the scan on

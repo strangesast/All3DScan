@@ -21,7 +21,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 from PyQt6.QtCore import QTimer
-from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtGui import QAction, QColor, QPalette
 from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -286,12 +286,13 @@ class MenuTests(WindowTestCase):
     def test_the_menu_bar_holds_file_edit_theme_help_settings_and_about(self):
         window = self.open_window()
         menus = self.menus(window)
-        self.assertEqual(list(menus),
+        self.assertEqual(list(menus), ["&File", "&Edit", "&Theme", "&Help"]
+                         if sys.platform == "darwin" else
                          ["&File", "&Edit", "&Theme", "&Settings…", "&Help", "&About"])
         self.assertEqual(menus["&Theme"], ["Dark", "Light", "Custom…"])
         # Each does one thing, so neither opens a submenu.
-        self.assertIsNone(menus["&About"])
-        self.assertIsNone(menus["&Settings…"])
+        self.assertIsNone(menus.get("&About"))
+        self.assertIsNone(menus.get("&Settings…"))
         self.assertIn("&Quit", menus["&File"])
         self.assertIn("Export STEP", menus["&File"])
         self.assertIn("Fusion", menus["&Edit"])
@@ -1577,6 +1578,17 @@ class SettingsTests(WindowTestCase):
         self.addCleanup(chosen.deleteLater)
         return chosen
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS has its own place for these")
+    def test_settings_and_about_are_in_menus_on_macos(self):
+        # Its menu bar leaves out an item that is not in a menu.
+        window = self.open_window()
+        tops = window.menuBar().actions()
+        self.assertTrue(all(top.menu() for top in tops), [top.text() for top in tops])
+        roles = {a.text(): a.menuRole() for top in tops for a in top.menu().actions()}
+        self.assertEqual(roles["&Settings…"], QAction.MenuRole.PreferencesRole)
+        self.assertEqual(roles["&About"], QAction.MenuRole.AboutRole)
+
+    @unittest.skipIf(sys.platform == "darwin", "macOS has its own place for these")
     def test_it_sits_in_the_menu_bar_before_help(self):
         # Settings is reached while scanning; Help is read once.
         window = self.open_window()
