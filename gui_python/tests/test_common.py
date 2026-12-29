@@ -18,7 +18,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PyQt6.QtGui import QSurfaceFormat  # noqa: E402
+from PyQt6.QtGui import QGuiApplication, QSurfaceFormat  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 import common  # noqa: E402
@@ -78,12 +78,13 @@ class OpenGLFormatTests(unittest.TestCase):
         self.assertEqual(desktop.depthBufferSize(), 24)
 
     def test_a_platform_other_than_expected_is_reported(self):
-        common._configured_for = "wayland"  # while the tests run offscreen
+        running = QGuiApplication.platformName()
+        common._configured_for = "wayland"  # while the tests run elsewhere
         with redirect_stderr(io.StringIO()) as err:
             common.warn_if_platform_differs()
-        self.assertIn("OpenGL was set up for wayland, but Qt is running on offscreen",
+        self.assertIn(f"OpenGL was set up for wayland, but Qt is running on {running}",
                       err.getvalue())
-        common._configured_for = "offscreen"
+        common._configured_for = running
         with redirect_stderr(io.StringIO()) as err:
             common.warn_if_platform_differs()
         self.assertEqual(err.getvalue(), "")
