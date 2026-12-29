@@ -83,7 +83,16 @@ fn main() {
             .include(hw_cpp.join("include"))
             .include(&legacy)
             .compile("all3dscan_pop4");
-        rerun_if_changed(&[&hw_cpp, &fusion_cpp, &mesh_cpp, &legacy.join("processing")]);
+        rerun_if_changed(&[
+            &hw_cpp,
+            &fusion_cpp,
+            &mesh_cpp,
+            &poisson,
+            &legacy.join("geometry"),
+            &legacy.join("protocol"),
+            &legacy.join("pointcloud"),
+            &legacy.join("processing"),
+        ]);
         return;
     };
 
@@ -174,6 +183,7 @@ fn main() {
         &hw_cpp,
         &fusion_cpp,
         &mesh_cpp,
+        &poisson,
         &legacy.join("geometry"),
         &legacy.join("usb"),
         &legacy.join("protocol"),
