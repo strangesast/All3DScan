@@ -131,7 +131,20 @@ sudo apt-get install -y build-essential git pkg-config python3-venv \
 plus Rust 1.88 or newer from [rustup.rs](https://rustup.rs). Distribution
 packages of Rust are often older than that.
 
-`libusb` is what reaches the POP 4; without it, the app builds without
+On a Mac with Apple silicon (tested on macOS 27, with Python 3.12), for
+working on scans from files and trying the app with `--mock`. No scanner can
+be used there yet:
+
+```sh
+xcode-select --install   # Apple's compiler, if it is not there already
+brew install python@3.12 libomp
+```
+
+plus Rust from [rustup.rs](https://rustup.rs), as above. Use `python3.12` for
+`python3` below. A libomp from elsewhere than Homebrew is found by setting
+`ALL3DSCAN_LIBOMP_PREFIX` to the directory holding its `include` and `lib`.
+
+On Linux, `libusb` is what reaches the POP 4; without it, the app builds without
 scanner support. Without `libturbojpeg`, scans have no colour. Without CUDA,
 depth is decoded on the CPU, which is slower.
 
@@ -162,6 +175,9 @@ Tests, none of which need a scanner:
 .venv/bin/python -m unittest discover -s engine_rust/tests
 (cd engine_rust && cargo test --release)
 ```
+
+On a Mac, run the last two. The first, the GUI tests, does not run reliably
+there yet.
 
 ## USB device permissions
 
