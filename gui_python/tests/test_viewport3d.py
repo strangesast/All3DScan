@@ -493,7 +493,9 @@ class PlatformContextTests(unittest.TestCase):
         self.assertEqual((probe.get("pyopengl"), probe.get("es")), ("egl", True), probe)
         self.assertTrue(leans(probe["centre"], 2), probe)
 
-    @unittest.skipUnless(os.environ.get("DISPLAY"), "needs an X11 display")
+    # XQuartz sets DISPLAY on macOS, where PyQt has no X11.
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.environ.get("DISPLAY"),
+                         "needs an X11 display")
     def test_x11_draws_with_a_core_profile_through_glx(self):
         # A core profile rejects GL_POINT_SPRITE, which the renderer must survive.
         probe = probe_context("xcb", "core")
