@@ -5,10 +5,10 @@ import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings
 from PyQt6.QtGui import QColor, QGuiApplication, QPalette, QSurfaceFormat
 from PyQt6.QtWidgets import QApplication
 
+import graphics
 import theme
 import viewport3d
 import widgets
@@ -137,29 +137,25 @@ def apply_dark_theme(app: QApplication) -> None:
     apply_theme(app, theme.DARK)
 
 
-def _settings() -> QSettings:
-    return QSettings("All3DScan", "All3DScan")
-
-
 def current_theme() -> str:
     """The theme last chosen, or the default when none has been."""
-    name = _settings().value("theme", theme.DEFAULT)
+    name = graphics.store().value("theme", theme.DEFAULT)
     return name if name in theme.THEMES or name == theme.CUSTOM else theme.DEFAULT
 
 
 def remember_theme(name: str) -> None:
-    _settings().setValue("theme", name)
+    graphics.store().setValue("theme", name)
 
 
 def custom_colours() -> dict[str, str]:
     """The colours a custom theme is built from, as last chosen."""
-    saved = _settings()
+    saved = graphics.store()
     return {part: str(saved.value(f"custom/{part}", theme.CUSTOM_DEFAULTS[part]))
             for part in theme.CUSTOM_PARTS}
 
 
 def remember_custom_colours(colours: dict[str, str]) -> None:
-    saved = _settings()
+    saved = graphics.store()
     for part in theme.CUSTOM_PARTS:
         saved.setValue(f"custom/{part}", colours[part])
 

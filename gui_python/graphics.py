@@ -80,39 +80,43 @@ def matching_preset(graphics: Graphics) -> str | None:
     return None
 
 
-def _store() -> QSettings:
+def store() -> QSettings:
+    """Where the app keeps its choices: the person's own settings, or the
+    file ALL3DSCAN_SETTINGS names, which the tests use to leave those alone."""
+    if path := os.environ.get("ALL3DSCAN_SETTINGS"):
+        return QSettings(path, QSettings.Format.IniFormat)
     return QSettings("All3DScan", "All3DScan")
 
 
 def current() -> Graphics:
     """What the 3D view is set to, as last saved."""
-    store = _store()
-    store.beginGroup("graphics")
+    saved = store()
+    saved.beginGroup("graphics")
     fallback = Graphics()
     try:
         found = Graphics(
-            antialiasing=int(store.value("antialiasing", fallback.antialiasing)),
-            eye_dome=store.value("eye_dome", fallback.eye_dome, type=bool),
+            antialiasing=int(saved.value("antialiasing", fallback.antialiasing)),
+            eye_dome=saved.value("eye_dome", fallback.eye_dome, type=bool),
             eye_dome_strength=float(
-                store.value("eye_dome_strength", fallback.eye_dome_strength)),
-            splat_mm=float(store.value("splat_mm", fallback.splat_mm)),
-            point_budget=int(store.value("point_budget", fallback.point_budget)),
-            window_system=str(store.value("window_system", fallback.window_system)),
+                saved.value("eye_dome_strength", fallback.eye_dome_strength)),
+            splat_mm=float(saved.value("splat_mm", fallback.splat_mm)),
+            point_budget=int(saved.value("point_budget", fallback.point_budget)),
+            window_system=str(saved.value("window_system", fallback.window_system)),
         )
     except (TypeError, ValueError):
         found = fallback  # a config written by something else, or by hand
     finally:
-        store.endGroup()
+        saved.endGroup()
     return found.tidy()
 
 
 def remember(graphics: Graphics) -> None:
     """Saves these settings for next time."""
-    store = _store()
-    store.beginGroup("graphics")
+    saved = store()
+    saved.beginGroup("graphics")
     for name, value in vars(graphics.tidy()).items():
-        store.setValue(name, value)
-    store.endGroup()
+        saved.setValue(name, value)
+    saved.endGroup()
 
 
 def has_window_systems() -> bool:

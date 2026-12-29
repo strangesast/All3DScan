@@ -16,6 +16,10 @@ from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # for a file run by itself
+import own_settings  # noqa: E402,F401 - keeps the run out of the person's settings
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PyQt6.QtGui import QGuiApplication, QSurfaceFormat  # noqa: E402

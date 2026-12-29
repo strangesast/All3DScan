@@ -19,6 +19,9 @@ from unittest import mock
 # Offscreen unless the caller picks a platform, so no windows open on the desktop.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # for a file run by itself
+import own_settings  # noqa: E402,F401 - keeps the run out of the person's settings
+
 import numpy as np
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QAction, QColor, QPalette
@@ -1570,6 +1573,11 @@ class CloudSurfaceTests(WindowTestCase):
 
 class SettingsTests(WindowTestCase):
     """The Settings window: what the 3D view is drawn with."""
+
+    def setUp(self):
+        # Applied settings are remembered, so put back whatever was set.
+        import graphics as g
+        self.addCleanup(g.remember, g.current())
 
     def dialog(self, window, settings=None):
         from settings_dialog import SettingsDialog

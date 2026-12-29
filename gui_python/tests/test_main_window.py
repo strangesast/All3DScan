@@ -15,6 +15,9 @@ from pathlib import Path
 # Offscreen unless the caller picks a platform, so no windows open on the desktop.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # for a file run by itself
+import own_settings  # noqa: E402,F401 - keeps the run out of the person's settings
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
