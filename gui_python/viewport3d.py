@@ -293,14 +293,16 @@ def load_gl():
 
     PyOpenGL looks functions up through EGL or GLX, and has to use the one
     that made the context; it reads which from PYOPENGL_PLATFORM when it is
-    first imported, so this runs once a context is current."""
+    first imported, so this runs once a context is current. macOS has neither,
+    and PyOpenGL finds Apple's own there when left to choose."""
     global GL, GLError
     if GL is None:
-        made_with = "egl" if current_context_is_egl() else "glx"
-        chosen = os.environ.setdefault("PYOPENGL_PLATFORM", made_with)
-        if chosen != made_with:
-            print(f"viewport3d: PYOPENGL_PLATFORM is {chosen}, but the OpenGL context was "
-                  f"made with {made_with}", file=sys.stderr)
+        if sys.platform != "darwin":
+            made_with = "egl" if current_context_is_egl() else "glx"
+            chosen = os.environ.setdefault("PYOPENGL_PLATFORM", made_with)
+            if chosen != made_with:
+                print(f"viewport3d: PYOPENGL_PLATFORM is {chosen}, but the OpenGL context was "
+                      f"made with {made_with}", file=sys.stderr)
         from OpenGL import GL as gl
         from OpenGL.error import GLError as error
         GL, GLError = gl, error
@@ -620,7 +622,10 @@ class PointCloudRenderer:
                                        "u_pass", "u_depth_push")}
         self._background_uniforms = {name: GL.glGetUniformLocation(self._background, name)
                                      for name in ("u_top", "u_bottom")}
-        self.point_size_limit = float(GL.glGetFloatv(GL.GL_ALIASED_POINT_SIZE_RANGE)[1])
+        # OpenGL ES and desktop core profiles name this limit differently, and
+        # Apple's core profile rejects the ES name.
+        size_range = GL.GL_ALIASED_POINT_SIZE_RANGE if es else GL.GL_POINT_SIZE_RANGE
+        self.point_size_limit = float(GL.glGetFloatv(size_range)[1])
         self._vao = GL.glGenVertexArrays(1)
         GL.glBindVertexArray(self._vao)
         self._buffers = list(GL.glGenBuffers(len(self.ATTRIBUTES)))

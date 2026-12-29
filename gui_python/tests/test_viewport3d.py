@@ -250,15 +250,19 @@ class RenderTests(RenderTestCase):
         self.view.splat_mm = 10.0
         self.assertAlmostEqual(width_px(), focal_px * 10.0 / 400.0, delta=1.5)
         self.view.splat_mm = 100.0  # 82 px wide, uncapped
-        ratio = self.view.devicePixelRatioF()
-        self.assertAlmostEqual(width_px(), viewport3d.MAX_SPLAT_PX * ratio, delta=1.5)
+        ratio = self.view.devicePixelRatioF()  # the soft rim's width scales too
+        self.assertAlmostEqual(width_px(), viewport3d.MAX_SPLAT_PX * ratio, delta=1.5 * ratio)
 
     def test_a_far_cloud_after_a_near_one_is_not_clipped(self):
         self.view.set_cloud(*wall(depth_mm=300.0))
         self.grab()
         self.view.set_cloud(*wall(400.0, 900.0))  # not framed again: the camera stays
-        seen = self.pixel(self.grab())
-        self.assertTrue(leans(seen, 2), seen)
+        # At twice the pixels the points no longer touch, so look around the
+        # middle rather than at one pixel, which may fall between them.
+        rgb = self.grab()
+        y, x = rgb.shape[0] // 2, rgb.shape[1] // 2
+        around = rgb[y - 8:y + 8, x - 8:x + 8].reshape(-1, 3).tolist()
+        self.assertTrue(any(leans(pixel, 2) for pixel in around), around)
 
     def test_the_background_is_a_grey_gradient(self):
         rgb = self.grab()
@@ -323,6 +327,11 @@ class RenderTests(RenderTestCase):
         self.view.doneCurrent()
 
     def test_pyopengl_looks_functions_up_the_way_the_context_was_made(self):
+        if sys.platform == "darwin":
+            from OpenGL.platform import PLATFORM
+            from OpenGL.platform.darwin import DarwinPlatform
+            self.assertIsInstance(PLATFORM, DarwinPlatform)
+            return
         self.view.makeCurrent()
         made_with = "egl" if viewport3d.current_context_is_egl() else "glx"
         self.view.doneCurrent()
